@@ -20,7 +20,7 @@ header.topo{background:var(--preto);border-bottom:3px solid var(--azul);padding:
 header.topo img{height:46px;width:auto;display:block}
 main{max-width:620px;margin:0 auto;padding:24px 16px 56px}
 .card{background:var(--branco);border-radius:16px;padding:28px 24px;box-shadow:0 1px 2px rgba(10,14,20,.06),0 8px 24px rgba(10,14,20,.06)}
-.progresso{height:6px;background:var(--linha);border-radius:99px;overflow:hidden;margin:0 0 22px}
+.progresso{display:none;height:6px;background:var(--linha);border-radius:99px;overflow:hidden;margin:0 0 22px}
 .progresso span{display:block;height:100%;background:var(--azul);width:0;transition:width .3s ease}
 h2{font-family:"Space Grotesk",Arial,sans-serif;font-weight:700;font-size:26px;letter-spacing:-.01em;line-height:1.2;margin:0 0 18px}
 .desc{color:var(--cinza);margin:0 0 18px}
@@ -45,6 +45,10 @@ button{font:inherit;font-weight:700;border-radius:10px;padding:13px 26px;cursor:
 .resumo dt{font-size:13px;color:var(--cinza);margin:14px 0 2px}
 .resumo dd{margin:0;font-weight:600;font-size:16px}
 .btn-link{display:block;text-align:center;text-decoration:none;margin-top:8px;padding:13px 26px;border-radius:10px;font-weight:700;color:var(--preto)}
+.dna{background:var(--preto);border-radius:12px;padding:8px 12px 10px;margin:0 0 16px;text-align:center;color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
+.dna canvas{display:block;width:100%;height:104px}
+.dna p{margin:2px 0 0;font-size:13px;line-height:1.4;min-height:36px}
+.dna strong{display:block;font-family:"Space Grotesk",Arial,sans-serif;color:var(--azul)}
 .rodape{text-align:center;color:var(--cinza);font-size:13px;margin-top:22px}
 @media (max-width:480px){h2{font-size:22px}.card{padding:22px 18px}}
 </style>
@@ -54,6 +58,7 @@ button{font:inherit;font-weight:700;border-radius:10px;padding:13px 26px;cursor:
 <main>
   <input id="site" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px">
   <section class="card" id="cartao">
+    <div class="dna" id="dna"><canvas id="dnaTela" aria-hidden="true"></canvas><p aria-live="polite"><strong id="dnaTitulo"></strong><span id="dnaFrase"></span></p></div>
     <div class="progresso" aria-hidden="true"><span id="barra"></span></div>
     <div id="conteudo"></div>
     <div class="erro" id="erro" role="alert"></div>
@@ -130,11 +135,106 @@ function limparErro() {
   e.classList.remove('on');
 }
 
+// Hélice de DNA: cada resposta acende um "gene". Tocar nela acelera o giro.
+const DNA = (() => {
+  const tela = $('dnaTela'), ctx = tela.getContext('2d');
+  const calmo = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const frases = [
+    'Vamos descobrir o DNA do seu negócio?',
+    'Prazer! O primeiro gene acendeu.',
+    'Ótimo, já posso falar com você.',
+    'Seu perfil está tomando forma.',
+    'Metade do caminho! Continue.',
+    'Já dá para ver o que você precisa.',
+    'Falta pouco, só mais duas!',
+    'Última pergunta. Complete a hélice!'
+  ];
+  let ativos = 0, giro = 0, impulso = 0, fim = false, faiscas = [];
+  const brilho = Array(N).fill(0);
+
+  function desenhar(t) {
+    const esc_ = window.devicePixelRatio || 1;
+    const L = tela.clientWidth, A = tela.clientHeight;
+    if (tela.width !== Math.round(L * esc_)) { tela.width = Math.round(L * esc_); tela.height = Math.round(A * esc_); }
+    ctx.setTransform(esc_, 0, 0, esc_, 0, 0);
+    ctx.clearRect(0, 0, L, A);
+    if (!calmo) giro += 0.012 + impulso + (fim ? 0.03 : 0);
+    impulso *= 0.94;
+
+    const passo = (L - 40) / (N - 1), meio = A / 2, raio = A * 0.34;
+    const ponto = (i, lado) => {
+      const ang = giro + i * 0.75 + lado * Math.PI;
+      return { x: 20 + i * passo, y: meio + Math.sin(ang) * raio, z: Math.cos(ang) };
+    };
+
+    // Fitas: a parte já respondida fica colorida.
+    [[0, '#22B8E6'], [1, '#FF7A1A']].forEach(([lado, cor]) => {
+      for (let k = 0; k < (N - 1) * 8; k++) {
+        const a = ponto(k / 8, lado), b = ponto((k + 1) / 8, lado);
+        ctx.strokeStyle = k / 8 < ativos - 1 || fim ? cor : '#27354A';
+        ctx.lineWidth = 2.5 + a.z;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+    });
+
+    // Genes
+    for (let i = 0; i < N; i++) {
+      const a = ponto(i, 0), b = ponto(i, 1), aceso = i < ativos;
+      brilho[i] *= 0.95;
+      ctx.strokeStyle = aceso ? 'rgba(255,255,255,.55)' : '#1D2839';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      [[a, '#22B8E6'], [b, '#FF7A1A']].forEach(([p, cor]) => {
+        ctx.fillStyle = aceso ? cor : '#34445C';
+        ctx.shadowColor = cor;
+        ctx.shadowBlur = aceso ? 8 + brilho[i] * 24 : 0;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 4.5 + p.z * 1.5 + brilho[i] * 4, 0, 7); ctx.fill();
+      });
+      ctx.shadowBlur = 0;
+    }
+
+    faiscas = faiscas.filter(f => f.vida > 0);
+    faiscas.forEach(f => {
+      f.x += f.vx; f.y += f.vy; f.vida -= 0.022;
+      ctx.globalAlpha = Math.max(f.vida, 0);
+      ctx.fillStyle = f.cor;
+      ctx.fillRect(f.x, f.y, 3, 3);
+    });
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(desenhar);
+  }
+
+  function explodir(i, quantas) {
+    if (calmo) return;
+    const x = 20 + i * ((tela.clientWidth - 40) / (N - 1)), y = tela.clientHeight / 2;
+    for (let k = 0; k < quantas; k++) {
+      const ang = Math.random() * 7, v = 0.6 + Math.random() * 2.4;
+      faiscas.push({ x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, vida: 1, cor: k % 2 ? '#22B8E6' : '#FF7A1A' });
+    }
+  }
+
+  $('dna').addEventListener('click', () => { impulso = 0.22; explodir(Math.max(ativos - 1, 0), 14); });
+  requestAnimationFrame(desenhar);
+
+  return {
+    avancar(n, concluido) {
+      if (n > ativos) { brilho[n - 1] = 1; impulso = 0.14; explodir(n - 1, 22); if (navigator.vibrate) navigator.vibrate(15); }
+      ativos = n;
+      fim = !!concluido;
+      if (fim) for (let i = 0; i < N; i++) setTimeout(() => { brilho[i] = 1; explodir(i, 18); }, i * 110);
+      $('dnaTitulo').textContent = fim ? 'DNA do seu negócio completo!' : n + ' de ' + N + ' genes ativados';
+      $('dnaFrase').textContent = fim ? 'Toque na hélice para comemorar.' : (frases[n] || 'Continue!');
+    }
+  };
+})();
+
 function render() {
   const p = PERGUNTAS[ESTADO.i];
   $('barra').style.width = ((ESTADO.i + 1) / N * 100) + '%';
   $('conteudo').innerHTML = '<h2>' + esc(p.rotulo) + '</h2>' + htmlResposta(p);
   limparErro();
+  DNA.avancar(ESTADO.i, false);
 
   const ultima = ESTADO.i === N - 1;
   $('acoes').innerHTML =
@@ -219,6 +319,7 @@ function mostrarFim(res) {
     '<p>Entraremos em contato pelo WhatsApp que você informou.</p>' +
     (link ? '<a class="btn-primario btn-link" href="' + esc(link) + '" target="_blank" rel="noopener">Falar com o contador</a>' : '');
   $('acoes').innerHTML = '';
+  DNA.avancar(N, true);
   limparErro();
   window.scrollTo(0, 0);
 }
