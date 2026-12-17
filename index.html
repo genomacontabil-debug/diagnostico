@@ -4,6 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="description" content="8 perguntas rápidas, menos de 1 minuto. Genoma Contábil.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://genomacontabil-debug.github.io/diagnostico/">
+<meta property="og:title" content="Diagnóstico do seu negócio">
+<meta property="og:description" content="8 perguntas rápidas, menos de 1 minuto. Genoma Contábil.">
+<meta property="og:image" content="https://genomacontabil-debug.github.io/diagnostico/cartao.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" type="image/png" href="icone.png">
+<link rel="apple-touch-icon" href="icone.png">
 <title>Diagnóstico — Genoma Contábil</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -52,6 +62,11 @@ button{font:inherit;font-weight:700;border-radius:10px;padding:13px 26px;cursor:
 .redes{margin-top:22px;text-align:center}
 .redes p{margin:0 0 10px;font-size:14px;color:var(--cinza)}
 .redes a{display:inline-block;margin:0 4px 8px;padding:10px 18px;border:2px solid var(--azul-profundo);border-radius:10px;color:var(--azul-profundo);font-weight:700;text-decoration:none}
+.abertura{text-align:center}
+.abertura .btn-primario{width:100%;margin-top:6px}
+.privacidade{margin-top:8px}
+.privacidade summary{cursor:pointer;text-decoration:underline}
+.privacidade p{margin:10px 0 0;text-align:left}
 .rodape{text-align:center;color:var(--cinza);font-size:13px;margin-top:22px}
 @media (max-width:480px){h2{font-size:22px}.card{padding:22px 18px}}
 </style>
@@ -67,7 +82,10 @@ button{font:inherit;font-weight:700;border-radius:10px;padding:13px 26px;cursor:
     <div class="erro" id="erro" role="alert"></div>
     <div class="acoes" id="acoes"></div>
   </section>
-  <p class="rodape">Suas respostas são usadas somente para o seu atendimento.</p>
+  <div class="rodape">Suas respostas são usadas somente para o seu atendimento.
+    <details class="privacidade"><summary>Aviso de privacidade</summary>
+    <p>A Genoma Contábil recebe o seu nome, WhatsApp e respostas para fazer o diagnóstico e entrar em contato com você. Essas informações ficam guardadas no Google Drive e no e-mail do escritório. Para consultar, corrigir ou excluir os seus dados, fale conosco pelo WhatsApp (22) 98857-1090.</p></details>
+  </div>
 </main>
 <script>
 // As perguntas vêm do Code.gs (CONFIG). Para mudar o formulário, edite lá.
@@ -390,7 +408,17 @@ function mostrarFim(res) {
   window.scrollTo(0, 0);
 }
 
-render();
+// Tela de abertura, antes da primeira pergunta.
+function abertura() {
+  DNA.avancar(0, false);
+  $('barra').style.width = '0';
+  $('conteudo').innerHTML = '<div class="abertura"><h2>Diagnóstico do seu negócio</h2>' +
+    '<p class="desc">' + N + ' perguntas rápidas, menos de 1 minuto.</p></div>';
+  $('acoes').innerHTML = '<button class="btn-primario" id="btnComecar" type="button" style="width:100%">Começar</button>';
+  $('btnComecar').addEventListener('click', render);
+}
+
+abertura();
 </script>
 </body>
 </html>
