@@ -45,10 +45,10 @@ button{font:inherit;font-weight:700;border-radius:10px;padding:13px 26px;cursor:
 .resumo dt{font-size:13px;color:var(--cinza);margin:14px 0 2px}
 .resumo dd{margin:0;font-weight:600;font-size:16px}
 .btn-link{display:block;text-align:center;text-decoration:none;margin-top:8px;padding:13px 26px;border-radius:10px;font-weight:700;color:var(--preto)}
-.dna{background:var(--preto);border-radius:12px;padding:8px 12px 10px;margin:0 0 16px;text-align:center;color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
-.dna canvas{display:block;width:100%;height:104px}
+.dna{margin:0 0 18px;text-align:center;color:var(--cinza);cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
+.dna canvas{display:block;width:100%;height:128px}
 .dna p{margin:2px 0 0;font-size:13px;line-height:1.4;min-height:36px}
-.dna strong{display:block;font-family:"Space Grotesk",Arial,sans-serif;color:var(--azul)}
+.dna strong{display:block;font-family:"Space Grotesk",Arial,sans-serif;color:var(--azul-profundo)}
 .rodape{text-align:center;color:var(--cinza);font-size:13px;margin-top:22px}
 @media (max-width:480px){h2{font-size:22px}.card{padding:22px 18px}}
 </style>
@@ -149,7 +149,7 @@ const DNA = (() => {
     'Falta pouco, só mais duas!',
     'Última pergunta. Complete a hélice!'
   ];
-  let ativos = 0, giro = 0, impulso = 0, fim = false, faiscas = [];
+  let ativos = 0, giro = 0, impulso = 0, fim = false, faiscas = [], turbo = 0, forca = 0;
   const brilho = Array(N).fill(0);
 
   function desenhar(t) {
@@ -160,6 +160,12 @@ const DNA = (() => {
     ctx.clearRect(0, 0, L, A);
     if (!calmo) giro += 0.012 + impulso + (fim ? 0.03 : 0);
     impulso *= 0.94;
+    // Depois do toque: acelera aos poucos; quando pega velocidade, solta faísca.
+    if (t < turbo) forca = Math.min(forca + 0.009, 0.42); else forca *= 0.95;
+    if (!calmo) giro += forca;
+    if (forca > 0.16) {
+      for (let k = 0; k < 4; k++) soltar(Math.floor(Math.random() * N), 1);
+    }
 
     const passo = (L - 40) / (N - 1), meio = A / 2, raio = A * 0.34;
     const ponto = (i, lado) => {
@@ -171,7 +177,7 @@ const DNA = (() => {
     [[0, '#22B8E6'], [1, '#FF7A1A']].forEach(([lado, cor]) => {
       for (let k = 0; k < (N - 1) * 8; k++) {
         const a = ponto(k / 8, lado), b = ponto((k + 1) / 8, lado);
-        ctx.strokeStyle = k / 8 < ativos - 1 || fim ? cor : '#27354A';
+        ctx.strokeStyle = k / 8 < ativos - 1 || fim ? cor : '#D5DEE8';
         ctx.lineWidth = 2.5 + a.z;
         ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
@@ -182,11 +188,11 @@ const DNA = (() => {
     for (let i = 0; i < N; i++) {
       const a = ponto(i, 0), b = ponto(i, 1), aceso = i < ativos;
       brilho[i] *= 0.95;
-      ctx.strokeStyle = aceso ? 'rgba(255,255,255,.55)' : '#1D2839';
+      ctx.strokeStyle = aceso ? 'rgba(11,60,93,.4)' : '#E4EAF1';
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
       [[a, '#22B8E6'], [b, '#FF7A1A']].forEach(([p, cor]) => {
-        ctx.fillStyle = aceso ? cor : '#34445C';
+        ctx.fillStyle = aceso ? cor : '#C3CEDB';
         ctx.shadowColor = cor;
         ctx.shadowBlur = aceso ? 8 + brilho[i] * 24 : 0;
         ctx.beginPath(); ctx.arc(p.x, p.y, 4.5 + p.z * 1.5 + brilho[i] * 4, 0, 7); ctx.fill();
@@ -198,23 +204,33 @@ const DNA = (() => {
     faiscas.forEach(f => {
       f.x += f.vx; f.y += f.vy; f.vida -= 0.022;
       ctx.globalAlpha = Math.max(f.vida, 0);
-      ctx.fillStyle = f.cor;
-      ctx.fillRect(f.x, f.y, 3, 3);
+      f.vy += 0.07;
+      ctx.strokeStyle = f.cor;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x - f.vx * 2.5, f.y - f.vy * 2.5); ctx.stroke();
     });
     ctx.globalAlpha = 1;
     requestAnimationFrame(desenhar);
   }
 
-  function explodir(i, quantas) {
+  // Faísca: risco que sai de um gene e cai.
+  function soltar(i, quantas) {
+    explodir(i, quantas, 1.8);
+  }
+
+  function explodir(i, quantas, forte = 1) {
     if (calmo) return;
     const x = 20 + i * ((tela.clientWidth - 40) / (N - 1)), y = tela.clientHeight / 2;
     for (let k = 0; k < quantas; k++) {
-      const ang = Math.random() * 7, v = 0.6 + Math.random() * 2.4;
-      faiscas.push({ x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, vida: 1, cor: k % 2 ? '#22B8E6' : '#FF7A1A' });
+      const ang = Math.random() * 7, v = (0.6 + Math.random() * 2.4) * forte;
+      faiscas.push({ x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, vida: 1, cor: ['#FF7A1A', '#22B8E6', '#FFB000'][Math.floor(Math.random() * 3)] });
     }
   }
 
-  $('dna').addEventListener('click', () => { impulso = 0.22; explodir(Math.max(ativos - 1, 0), 14); });
+  $('dna').addEventListener('click', () => {
+    turbo = performance.now() + 1800;
+    if (navigator.vibrate) navigator.vibrate([20, 40, 30]);
+  });
   requestAnimationFrame(desenhar);
 
   return {
@@ -224,7 +240,7 @@ const DNA = (() => {
       fim = !!concluido;
       if (fim) for (let i = 0; i < N; i++) setTimeout(() => { brilho[i] = 1; explodir(i, 18); }, i * 110);
       $('dnaTitulo').textContent = fim ? 'DNA do seu negócio completo!' : n + ' de ' + N + ' genes ativados';
-      $('dnaFrase').textContent = fim ? 'Toque na hélice para comemorar.' : (frases[n] || 'Continue!');
+      $('dnaFrase').textContent = fim ? 'Toque na hélice e veja as faíscas.' : (frases[n] || 'Continue!');
     }
   };
 })();
