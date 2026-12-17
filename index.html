@@ -239,8 +239,18 @@ function render() {
   const ultima = ESTADO.i === N - 1;
   $('acoes').innerHTML =
     (ESTADO.i > 0 ? '<button class="btn-sec" id="btnVoltar" type="button">Voltar</button>' : '<span></span>') +
-    '<button class="btn-primario" id="btnAvancar" type="button">' + (ultima ? 'Enviar' : 'Avançar') + '</button>';
-  $('btnAvancar').addEventListener('click', avancar);
+    (p.tipo === 'escolha' ? '' : '<button class="btn-primario" id="btnAvancar" type="button">' + (ultima ? 'Enviar' : 'Avançar') + '</button>');
+  if ($('btnAvancar')) $('btnAvancar').addEventListener('click', avancar);
+
+  // Perguntas de escolha: tocar na resposta já avança (no teclado, Enter).
+  document.querySelectorAll('label.opcao').forEach(op => {
+    op.addEventListener('click', e => {
+      if (e.target.tagName === 'INPUT' || ESTADO.enviando) return;
+      clearTimeout(ESTADO.espera);
+      ESTADO.espera = setTimeout(avancar, 350);
+    });
+    op.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); avancar(); } });
+  });
   if ($('btnVoltar')) $('btnVoltar').addEventListener('click', voltar);
 
   const campo = $('resposta');
@@ -252,6 +262,8 @@ function render() {
 }
 
 function voltar() {
+  if (ESTADO.enviando) return;
+  clearTimeout(ESTADO.espera);
   coletarAtual();
   ESTADO.i--;
   render();
@@ -265,12 +277,25 @@ function avancar() {
   enviar();
 }
 
+// Mostra o andamento do envio; cria o botão quando a última pergunta é de escolha.
+function botaoEnvio(texto, travado) {
+  let btn = $('btnAvancar');
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.id = 'btnAvancar';
+    btn.type = 'button';
+    btn.className = 'btn-primario';
+    btn.addEventListener('click', avancar);
+    $('acoes').appendChild(btn);
+  }
+  btn.textContent = texto;
+  btn.disabled = travado;
+}
+
 function enviar() {
   ESTADO.enviando = true;
-  const btn = $('btnAvancar');
-  btn.disabled = true;
-  btn.textContent = 'Enviando…';
   limparErro();
+  botaoEnvio('Enviando…', true);
 
   fetch('https://script.google.com/macros/s/AKfycbx_yUziEKIlckL1yAYuRYYiFsYg9tV13SGU4cQS3jFNzKyuwpiJRG7bpK2ur6OAVtUR/exec', {
     method: 'POST',
@@ -285,9 +310,7 @@ function enviar() {
 
 function erroEnvio() {
   ESTADO.enviando = false;
-  const btn = $('btnAvancar');
-  btn.disabled = false;
-  btn.textContent = 'Enviar';
+  botaoEnvio('Tentar de novo', false);
   mostrarErro('Não foi possível enviar agora. Tente novamente em instantes.');
 }
 
