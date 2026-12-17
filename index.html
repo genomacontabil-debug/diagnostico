@@ -84,7 +84,7 @@ button{font:inherit;font-weight:700;border-radius:10px;padding:13px 26px;cursor:
   </section>
   <div class="rodape">Suas respostas são usadas somente para o seu atendimento.
     <details class="privacidade"><summary>Aviso de privacidade</summary>
-    <p>A Genoma Contábil recebe o seu nome, WhatsApp e respostas para fazer o diagnóstico e entrar em contato com você. Essas informações ficam guardadas no Google Drive e no e-mail do escritório. Para consultar, corrigir ou excluir os seus dados, fale conosco pelo WhatsApp (22) 98857-1090.</p></details>
+    <p>A Genoma Contábil recebe o seu nome, WhatsApp e respostas para fazer o diagnóstico e entrar em contato com você. Se você informar o CNPJ, consultamos os dados públicos da empresa em bases abastecidas pela Receita Federal (BrasilAPI ou Minha Receita). Essas informações ficam guardadas no Google Drive e no e-mail do escritório. Para consultar, corrigir ou excluir os seus dados, fale conosco pelo WhatsApp (22) 98857-1090.</p></details>
   </div>
 </main>
 <script>
@@ -309,6 +309,81 @@ function render() {
   window.scrollTo(0, 0);
 }
 
+// ---------- CNPJ (opcional) ----------
+const COM_CNPJ = ['Tenho MEI', 'Tenho Simples Nacional ME', 'Tenho outro regime / não sei dizer'];
+const limparCnpj = v => String(v).toUpperCase().replace(/[^0-9A-Z]/g, '');
+const formatarCnpj = c => c.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, '$1.$2.$3/$4-$5');
+
+// Confere os dígitos verificadores (aceita o CNPJ com letras).
+function cnpjValido(c) {
+  if (!/^[0-9A-Z]{12}\d{2}$/.test(c) || /^(.)\1{13}$/.test(c)) return false;
+  const digito = n => {
+    let soma = 0, peso = 2;
+    for (let i = n - 1; i >= 0; i--) { soma += (c.charCodeAt(i) - 48) * peso; peso = peso === 9 ? 2 : peso + 1; }
+    const r = soma % 11;
+    return r < 2 ? 0 : 11 - r;
+  };
+  return digito(12) === Number(c[12]) && digito(13) === Number(c[13]);
+}
+
+// Consulta bases públicas com os dados abertos da Receita. Devolve null se nenhuma responder.
+async function consultarCnpj(cnpj) {
+  for (const url of ['https://brasilapi.com.br/api/cnpj/v1/', 'https://minhareceita.org/']) {
+    const corte = new AbortController();
+    const relogio = setTimeout(() => corte.abort(), 6000);
+    try {
+      const r = await fetch(url + cnpj, { signal: corte.signal, credentials: 'omit' });
+      if (!r.ok) continue;
+      const j = await r.json();
+      const campos = ['razao_social', 'nome_fantasia', 'data_inicio_atividade', 'descricao_situacao_cadastral',
+        'data_situacao_cadastral', 'natureza_juridica', 'porte', 'capital_social', 'cnae_fiscal', 'cnae_fiscal_descricao',
+        'descricao_tipo_de_logradouro', 'logradouro', 'numero', 'complemento', 'bairro', 'municipio', 'uf', 'cep',
+        'ddd_telefone_1', 'email', 'opcao_pelo_mei', 'data_opcao_pelo_mei', 'data_exclusao_do_mei',
+        'opcao_pelo_simples', 'data_opcao_pelo_simples', 'data_exclusao_do_simples'];
+      const cartao = { cnpj: cnpj, fonte: url.includes('brasilapi') ? 'BrasilAPI' : 'Minha Receita' };
+      campos.forEach(k => { cartao[k] = typeof j[k] === 'string' ? j[k].slice(0, 200) : j[k]; });
+      cartao.cnaes_secundarios = (j.cnaes_secundarios || []).slice(0, 10)
+        .map(a => (a.codigo + ' ' + a.descricao).slice(0, 120));
+      return cartao;
+    } catch (e) {
+      // tenta a próxima base
+    } finally {
+      clearTimeout(relogio);
+    }
+  }
+  return null;
+}
+
+// Tela extra, mostrada só para quem já tem CNPJ. Não conta como pergunta.
+function telaCnpj() {
+  ESTADO.naTelaCnpj = true;
+  clearTimeout(ESTADO.espera);
+  const atual = ESTADO.respostas.cnpj ? formatarCnpj(ESTADO.respostas.cnpj) : '';
+  $('conteudo').innerHTML = '<h2>Qual é o CNPJ da sua empresa?</h2>' +
+    '<p class="desc">Opcional. Ajuda a gente a chegar na conversa já conhecendo a empresa.</p>' +
+    '<input id="cnpj" type="text" autocomplete="off" maxlength="18" placeholder="00.000.000/0000-00" value="' + esc(atual) + '">';
+  $('acoes').innerHTML = '<button class="btn-sec" id="btnVoltar" type="button">Voltar</button>' +
+    '<button class="btn-primario" id="btnAvancar" type="button"></button>';
+  limparErro();
+  const campo = $('cnpj');
+  const rotular = () => { $('btnAvancar').textContent = campo.value.trim() ? 'Avançar' : 'Pular'; };
+  rotular();
+  campo.addEventListener('input', () => { rotular(); limparErro(); });
+  campo.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); seguirCnpj(); } });
+  $('btnAvancar').addEventListener('click', seguirCnpj);
+  $('btnVoltar').addEventListener('click', () => { ESTADO.naTelaCnpj = false; render(); });
+}
+
+function seguirCnpj() {
+  const cnpj = limparCnpj($('cnpj').value);
+  if (cnpj && !cnpjValido(cnpj)) { mostrarErro('Confira o CNPJ digitado, ou deixe em branco para pular.'); return; }
+  if (cnpj !== ESTADO.respostas.cnpj) ESTADO.consulta = cnpj ? consultarCnpj(cnpj) : null;
+  ESTADO.respostas.cnpj = cnpj;
+  ESTADO.naTelaCnpj = false;
+  ESTADO.i++;
+  render();
+}
+
 function voltar() {
   if (ESTADO.enviando) return;
   clearTimeout(ESTADO.espera);
@@ -321,6 +396,11 @@ function avancar() {
   if (ESTADO.enviando) return;
   const erro = coletarAtual();
   if (erro) { mostrarErro(erro); return; }
+  if (PERGUNTAS[ESTADO.i].id === 'situacao') {
+    if (COM_CNPJ.includes(ESTADO.respostas.situacao)) { telaCnpj(); return; }
+    delete ESTADO.respostas.cnpj;
+    ESTADO.consulta = null;
+  }
   if (ESTADO.i < N - 1) { ESTADO.i++; render(); return; }
   enviar();
 }
@@ -340,8 +420,19 @@ function botaoEnvio(texto, travado) {
   btn.disabled = travado;
 }
 
+// Aguarda a consulta do CNPJ (se houver) e então envia.
 function enviar() {
   ESTADO.enviando = true;
+  limparErro();
+  botaoEnvio('Enviando…', true);
+  Promise.resolve(ESTADO.consulta).then(cartao => {
+    if (cartao && cartao.cnpj === ESTADO.respostas.cnpj) ESTADO.respostas.cartao = cartao;
+    else delete ESTADO.respostas.cartao;
+    despachar();
+  });
+}
+
+function despachar() {
   limparErro();
   botaoEnvio('Enviando…', true);
 
@@ -364,10 +455,12 @@ function erroEnvio() {
 
 // Texto com todas as perguntas e respostas, usado no resumo da tela e na mensagem do WhatsApp.
 function resumoLinhas() {
-  return PERGUNTAS.map(p => {
+  const linhas = PERGUNTAS.map(p => {
     const v = ESTADO.respostas[p.id];
     return { pergunta: p.rotulo, resposta: Array.isArray(v) ? v.join('; ') : (v || '—') };
   });
+  if (ESTADO.respostas.cnpj) linhas.push({ pergunta: 'CNPJ', resposta: formatarCnpj(ESTADO.respostas.cnpj) });
+  return linhas;
 }
 
 function linkWhatsappContador(primeiro) {
