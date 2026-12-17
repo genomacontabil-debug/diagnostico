@@ -49,6 +49,9 @@ button{font:inherit;font-weight:700;border-radius:10px;padding:13px 26px;cursor:
 .dna canvas{display:block;width:100%;height:128px}
 .dna p{margin:2px 0 0;font-size:13px;line-height:1.4;min-height:36px}
 .dna strong{display:block;font-family:"Space Grotesk",Arial,sans-serif;color:var(--azul-profundo)}
+.redes{margin-top:22px;text-align:center}
+.redes p{margin:0 0 10px;font-size:14px;color:var(--cinza)}
+.redes a{display:inline-block;margin:0 4px 8px;padding:10px 18px;border:2px solid var(--azul-profundo);border-radius:10px;color:var(--azul-profundo);font-weight:700;text-decoration:none}
 .rodape{text-align:center;color:var(--cinza);font-size:13px;margin-top:22px}
 @media (max-width:480px){h2{font-size:22px}.card{padding:22px 18px}}
 </style>
@@ -356,6 +359,18 @@ function linkWhatsappContador(primeiro) {
   return 'https://wa.me/' + CONFIG.whatsappContador + '?text=' + encodeURIComponent(texto);
 }
 
+// Botões das redes na tela final. Rede sem endereço não aparece.
+const REDES = [
+  { nome: 'Instagram', url: 'https://www.instagram.com/genomacontabil/' },
+  { nome: 'Facebook', url: '' },
+  { nome: 'TikTok', url: '' }
+];
+
+function htmlRedes() {
+  const links = REDES.filter(r => r.url).map(r => '<a href="' + esc(r.url) + '" target="_blank" rel="noopener">' + r.nome + '</a>').join('');
+  return links ? '<div class="redes"><p>Acompanhe a Genoma Contábil</p>' + links + '</div>' : '';
+}
+
 function mostrarFim(res) {
   ESTADO.enviando = false;
   const primeiro = (res && res.primeiroNome) || (ESTADO.respostas.nome || '').split(' ')[0];
@@ -367,7 +382,8 @@ function mostrarFim(res) {
     '<dl class="resumo">' + resumoLinhas().map(l =>
       '<dt>' + esc(l.pergunta) + '</dt><dd>' + esc(l.resposta) + '</dd>').join('') + '</dl>' +
     '<p>Entraremos em contato pelo WhatsApp que você informou.</p>' +
-    (link ? '<a class="btn-primario btn-link" href="' + esc(link) + '" target="_blank" rel="noopener">Falar com o contador</a>' : '');
+    (link ? '<a class="btn-primario btn-link" href="' + esc(link) + '" target="_blank" rel="noopener">Falar com o contador</a>' : '') +
+    htmlRedes();
   $('acoes').innerHTML = '';
   DNA.avancar(N, true);
   limparErro();
