@@ -89,9 +89,20 @@ function htmlResposta(p) {
   return '<input id="resposta" type="' + tipo + '" autocomplete="' + auto + '" placeholder="Sua resposta..." value="' + esc(val) + '">';
 }
 
+// Palavrões barrados no nome. Só vale a palavra inteira, para não recusar nomes como "Cunha".
+const PALAVROES = ('cu cus cuzao cuzinho porra caralho caraio merda bosta puta puto putaria foda fodase foder fuder ' +
+  'buceta boceta xoxota piroca rola viado arrombado arrombada vagabundo vagabunda punheta babaca otario corno ' +
+  'fdp vsf tnc vtnc penis vagina anus bunda cacete').split(' ');
+
+function temPalavrao(v) {
+  const semAcento = String(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return semAcento.split(/[^a-z]+/).some(p => PALAVROES.includes(p));
+}
+
 // Recusa nomes e números claramente inventados. Devolvem true quando o valor é aceitável.
 function nomeValido(v) {
   const nome = String(v).trim();
+  if (temPalavrao(nome)) return false;
   if (!/^[A-Za-zÀ-ÖØ-öø-ÿ' .-]+$/.test(nome) || /(.)\1\1/i.test(nome)) return false;
   if (!/[aeiouyà-öø-ÿ]/i.test(nome)) return false;
   return nome.split(/\s+/).filter(p => p.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g, '').length >= 2).length >= 2;
