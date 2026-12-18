@@ -69,6 +69,48 @@ button{font:inherit;font-weight:700;border-radius:10px;padding:13px 26px;cursor:
 .privacidade p{margin:10px 0 0;text-align:left}
 .rodape{text-align:center;color:var(--cinza);font-size:13px;margin-top:22px}
 @media (max-width:480px){h2{font-size:22px}.card{padding:22px 18px}}
+
+/* Tela de envio */
+.envio{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:24px;
+  background:radial-gradient(circle at 50% 30%,#0f4d78 0%,#0B3C5D 55%,#0A0E14 100%);color:#fff;text-align:center;
+  animation:envioEntra .35s ease both}
+@keyframes envioEntra{from{opacity:0}to{opacity:1}}
+.envio-caixa{max-width:340px;width:100%}
+.hel{position:relative;width:96px;height:150px;margin:0 auto 28px}
+.hel i{position:absolute;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;
+  animation:helA 1.6s ease-in-out infinite;animation-delay:calc(var(--n)*-0.2s)}
+.hel i:nth-child(odd){background:#FF7A1A;box-shadow:0 0 14px #FF7A1A}
+.hel i:nth-child(even){background:#22B8E6;box-shadow:0 0 14px #22B8E6;animation-name:helB}
+@keyframes helA{0%,100%{transform:translateX(-38px) scale(.7);opacity:.6}50%{transform:translateX(38px) scale(1.25);opacity:1}}
+@keyframes helB{0%,100%{transform:translateX(38px) scale(1.25);opacity:1}50%{transform:translateX(-38px) scale(.7);opacity:.6}}
+.hel i:nth-child(1){top:0}.hel i:nth-child(2){top:0}
+.hel i:nth-child(3){top:25px}.hel i:nth-child(4){top:25px}
+.hel i:nth-child(5){top:50px}.hel i:nth-child(6){top:50px}
+.hel i:nth-child(7){top:75px}.hel i:nth-child(8){top:75px}
+.hel i:nth-child(9){top:100px}.hel i:nth-child(10){top:100px}
+.hel i:nth-child(11){top:125px}.hel i:nth-child(12){top:125px}
+.envio h3{margin:0 0 8px;font-size:1.35rem;font-weight:700}
+.envio p{margin:0;color:#cfe3f1;font-size:.98rem;min-height:2.6em;line-height:1.35}
+.envio .aviso{margin-top:18px;color:#FF7A1A;font-weight:600;font-size:.88rem}
+.envio-barra{height:6px;border-radius:6px;background:rgba(255,255,255,.15);margin:22px 0 0;overflow:hidden}
+.envio-barra b{display:block;height:100%;width:40%;border-radius:6px;
+  background:linear-gradient(90deg,#FF7A1A,#22B8E6);animation:barra 1.5s ease-in-out infinite}
+@keyframes barra{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+@media (prefers-reduced-motion:reduce){.hel i,.envio-barra b{animation-duration:4s}}
+
+.salvo{width:120px;height:120px;margin:0 auto 24px;position:relative}
+.salvo svg{width:100%;height:100%;overflow:visible}
+.salvo .anel{fill:none;stroke:#22B8E6;stroke-width:6;stroke-dasharray:327;stroke-dashoffset:327;stroke-linecap:round;
+  transform:rotate(-90deg);transform-origin:50% 50%;animation:desenha .7s ease forwards}
+.salvo .miolo{fill:#FF7A1A;transform-origin:50% 50%;transform:scale(0);animation:pop .45s .55s cubic-bezier(.2,1.6,.4,1) forwards}
+.salvo .tique{fill:none;stroke:#fff;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:60;stroke-dashoffset:60;animation:desenha .4s .85s ease forwards}
+.salvo b{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;opacity:0;
+  background:var(--c);animation:fagulha .9s .8s ease-out forwards;--x:calc(cos(var(--a))*78px);--y:calc(sin(var(--a))*78px)}
+@keyframes desenha{to{stroke-dashoffset:0}}
+@keyframes pop{to{transform:scale(1)}}
+@keyframes fagulha{0%{opacity:1;transform:translate(0,0)}100%{opacity:0;transform:translate(var(--x),var(--y)) scale(.4)}}
+.envio.ok h3{animation:sobe .5s .9s both}.envio.ok p{animation:sobe .5s 1.05s both}
+@keyframes sobe{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 </style>
 </head>
 <body>
@@ -420,37 +462,92 @@ function botaoEnvio(texto, travado) {
   btn.disabled = travado;
 }
 
-// Aguarda a consulta do CNPJ (se houver) e então envia.
+// Tela cheia de envio: o cliente vê que está enviando e não fecha a página.
+const FRASES_ENVIO = ['Guardando as suas respostas…', 'Organizando o seu diagnóstico…', 'Quase pronto…', 'Só mais um instante…'];
+let tmrEnvio = null;
+function telaEnvio(ligar, frase) {
+  let el = $('envio');
+  if (!ligar) {
+    clearInterval(tmrEnvio); tmrEnvio = null;
+    window.onbeforeunload = null;
+    if (el) el.remove();
+    return;
+  }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'envio'; el.className = 'envio'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+    el.innerHTML = '<div class="envio-caixa"><div class="hel">' + Array.from({ length: 12 }, (_, k) => '<i style="--n:' + Math.floor(k / 2) + '"></i>').join('') + '</div>' +
+      '<h3>Enviando as suas respostas</h3><p id="envioFrase"></p>' +
+      '<div class="envio-barra"><b></b></div>' +
+      '<div class="aviso">Não feche esta página 🙏</div></div>';
+    document.body.appendChild(el);
+    window.onbeforeunload = () => 'Ainda estamos enviando as suas respostas.';
+    let k = 0;
+    tmrEnvio = setInterval(() => { k = Math.min(k + 1, FRASES_ENVIO.length - 1); const f = $('envioFrase'); if (f) f.textContent = FRASES_ENVIO[k]; }, 3500);
+  }
+  $('envioFrase').textContent = frase || FRASES_ENVIO[0];
+}
+
+
+// Mostra "Salvo!" com a marca de confirmação animada e só então abre a tela final.
+function telaSalvo(depois) {
+  const el = $('envio');
+  if (!el) { depois(); return; }
+  clearInterval(tmrEnvio); tmrEnvio = null;
+  window.onbeforeunload = null;
+  el.classList.add('ok');
+  const cores = ['#FF7A1A', '#22B8E6', '#fff'];
+  const fagulhas = Array.from({ length: 14 }, (_, k) => '<b style="--a:' + (k * 360 / 14) + 'deg;--c:' + cores[k % 3] + '"></b>').join('');
+  el.querySelector('.envio-caixa').innerHTML =
+    '<div class="salvo"><svg viewBox="0 0 120 120"><circle class="anel" cx="60" cy="60" r="52"/>' +
+    '<circle class="miolo" cx="60" cy="60" r="40"/><path class="tique" d="M42 62 L55 75 L80 47"/></svg>' + fagulhas + '</div>' +
+    '<h3>Salvo!</h3><p>Recebemos as suas respostas.<br>Já já falamos com você.</p>';
+  setTimeout(() => { telaEnvio(false); depois(); }, 2300);
+}
+
+// Aguarda a consulta do CNPJ (no máximo 4 s) e então envia.
 function enviar() {
   ESTADO.enviando = true;
   limparErro();
   botaoEnvio('Enviando…', true);
-  Promise.resolve(ESTADO.consulta).then(cartao => {
+  telaEnvio(true);
+  const espera = new Promise(ok => setTimeout(() => ok(null), 4000));
+  Promise.race([Promise.resolve(ESTADO.consulta).catch(() => null), espera]).then(cartao => {
     if (cartao && cartao.cnpj === ESTADO.respostas.cnpj) ESTADO.respostas.cartao = cartao;
     else delete ESTADO.respostas.cartao;
-    despachar();
+    despachar(1);
   });
 }
 
-function despachar() {
-  limparErro();
-  botaoEnvio('Enviando…', true);
+const URL_ENVIO = 'https://script.google.com/macros/s/AKfycbx_yUziEKIlckL1yAYuRYYiFsYg9tV13SGU4cQS3jFNzKyuwpiJRG7bpK2ur6OAVtUR/exec';
 
-  fetch('https://script.google.com/macros/s/AKfycbx_yUziEKIlckL1yAYuRYYiFsYg9tV13SGU4cQS3jFNzKyuwpiJRG7bpK2ur6OAVtUR/exec', {
+// Até 3 tentativas, cada uma com limite de 50 s. O servidor ignora o mesmo número repetido,
+// então tentar de novo nunca grava o diagnóstico duas vezes.
+function despachar(tentativa) {
+  limparErro();
+  const ctl = new AbortController();
+  const limite = setTimeout(() => ctl.abort(), 50000);
+  fetch(URL_ENVIO, {
     method: 'POST',
     credentials: 'omit',
+    signal: ctl.signal,
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify(Object.assign({ site: $('site').value }, ESTADO.respostas))
   })
     .then(r => r.json())
-    .then(r => { if (!r.ok) throw new Error('recusado'); mostrarFim(r); })
-    .catch(erroEnvio);
+    .then(r => { if (!r.ok) throw new Error('recusado'); clearTimeout(limite); telaSalvo(() => mostrarFim(r)); })
+    .catch(() => {
+      clearTimeout(limite);
+      if (tentativa < 3) { telaEnvio(true, 'Conexão lenta, tentando de novo…'); setTimeout(() => despachar(tentativa + 1), 1500); return; }
+      telaEnvio(false);
+      erroEnvio();
+    });
 }
 
 function erroEnvio() {
   ESTADO.enviando = false;
   botaoEnvio('Tentar de novo', false);
-  mostrarErro('Não foi possível enviar agora. Tente novamente em instantes.');
+  mostrarErro('Não foi possível enviar agora. Suas respostas continuam aqui: toque em “Tentar de novo”.');
 }
 
 // Texto com todas as perguntas e respostas, usado no resumo da tela e na mensagem do WhatsApp.
@@ -465,8 +562,8 @@ function resumoLinhas() {
 
 function linkWhatsappContador(primeiro) {
   if (!CONFIG.whatsappContador) return null;
-  const linhas = resumoLinhas().map(l => '▫️ *' + l.pergunta + '*\n    ' + l.resposta).join('\n\n');
-  const texto = '👋 Olá! Acabei de preencher o *diagnóstico* no site da Genoma Contábil.\n\n📋 *Minhas respostas*\n\n' + linhas;
+  const linhas = resumoLinhas().map(l => '*' + l.pergunta + '*\n' + l.resposta).join('\n\n');
+  const texto = 'Olá! Acabei de preencher o *diagnóstico* no site da Genoma Contábil.\n\n*MINHAS RESPOSTAS*\n----------\n\n' + linhas;
   return 'https://wa.me/' + CONFIG.whatsappContador + '?text=' + encodeURIComponent(texto);
 }
 
