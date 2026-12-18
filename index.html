@@ -465,8 +465,8 @@ function resumoLinhas() {
 
 function linkWhatsappContador(primeiro) {
   if (!CONFIG.whatsappContador) return null;
-  const linhas = resumoLinhas().map(l => '• ' + l.pergunta + ': ' + l.resposta).join('\n');
-  const texto = 'Olá! Preenchi o diagnóstico no site da Genoma Contábil.\n\n' + linhas;
+  const linhas = resumoLinhas().map(l => '▫️ *' + l.pergunta + '*\n    ' + l.resposta).join('\n\n');
+  const texto = '👋 Olá! Acabei de preencher o *diagnóstico* no site da Genoma Contábil.\n\n📋 *Minhas respostas*\n\n' + linhas;
   return 'https://wa.me/' + CONFIG.whatsappContador + '?text=' + encodeURIComponent(texto);
 }
 
